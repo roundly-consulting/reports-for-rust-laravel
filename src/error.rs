@@ -1,0 +1,192 @@
+//! The package's one error type, with the PHP twin's exception messages.
+
+use approvals_for_rust_laravel::ApprovalsError;
+use package_toolkit_for_rust_laravel::config::ConfigError;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+
+use crate::enums::Status;
+
+/// Everything the reports API can fail with. Each variant is one of the PHP twin's exception
+/// factories (named in its doc), with the same message.
+#[derive(Debug, Clone, thiserror::Error, laravel::errors::Status)]
+#[non_exhaustive]
+pub enum ReportsError {
+    /// `DuplicateReportException`: the reporter (or guest) already reported the subject.
+    #[error("A report against this subject already exists [{existing}].")]
+    #[status(409)]
+    Duplicate {
+        /// The earlier report's key.
+        existing: i64,
+    },
+
+    /// `InvalidStatusTransitionException`: the status graph doesn't allow the move.
+    #[error("Cannot transition report [{report}] from [{from}] to [{to}].")]
+    #[status(409)]
+    InvalidStatusTransition {
+        /// The report's key.
+        report: i64,
+        /// Its stored status.
+        from: Status,
+        /// The status asked for.
+        to: Status,
+    },
+
+    /// `MissingModeratorsException`: moderation needs at least one moderator.
+    #[error("Cannot open moderation for report [{report}] without any moderators.")]
+    #[status(422)]
+    MissingModerators {
+        /// The report's key.
+        report: i64,
+    },
+
+    /// `MissingPruneWindowException`: neither a window nor `REPORTS_PRUNE_AFTER_DAYS` is set.
+    #[error("No prune window given and reports.prune_after_days is not configured.")]
+    #[status(422)]
+    MissingPruneWindow,
+
+    /// `ModerationNotAllowedException::settled()`: the report is already settled.
+    #[error("Cannot open moderation for report [{report}]: it is already settled [{status}].")]
+    #[status(409)]
+    ModerationOfSettledReport {
+        /// The report's key.
+        report: i64,
+        /// Its stored status.
+        status: Status,
+    },
+
+    /// `ModerationNotAllowedException::alreadyOpen()`: a moderation request is still pending.
+    #[error("Cannot open moderation for report [{report}]: it already has a pending moderation request.")]
+    #[status(409)]
+    ModerationAlreadyOpen {
+        /// The report's key.
+        report: i64,
+    },
+
+    /// `ModeratorRequiredException::withoutActor()`: the report is under moderation and the call
+    /// named no moderator (a system decision, or a raw move out of the open statuses).
+    #[error("Report [{report}] is under moderation: only one of its moderators can resolve or reject it.")]
+    #[status(403)]
+    ModeratorRequired {
+        /// The report's key.
+        report: i64,
+    },
+
+    /// `ModeratorRequiredException::notAModerator()`: the actor is not a moderator of the report's
+    /// open moderation request (nor a delegate of one). `source` is approvals' refusal.
+    #[error(
+        "The actor [{}#{}] is not a moderator of report [{report}], which is under moderation.",
+        actor.kind,
+        actor.id
+    )]
+    #[status(403)]
+    NotAModerator {
+        /// The report's key.
+        report: i64,
+        /// Who tried to decide.
+        actor: ModelRef,
+        /// Approvals' refusal.
+        #[source]
+        source: Box<ApprovalsError>,
+    },
+
+    /// `UnknownReportReasonException`: the reason isn't allowed.
+    #[error("Unknown report reason [{slug}]. Allowed reasons: [{}].", .allowed.join(", "))]
+    #[status(422)]
+    UnknownReason {
+        /// The refused slug.
+        slug: String,
+        /// The allowed slugs.
+        allowed: Vec<String>,
+    },
+
+    /// The PHP `FilingGuard`: the subject is a registered reportable that doesn't exist.
+    #[error("A report requires a saved subject.")]
+    #[status(422)]
+    UnsavedSubject,
+
+    /// The PHP `FilingGuard`: the reporter is a registered reporter that doesn't exist.
+    #[error("A report requires a saved reporter.")]
+    #[status(422)]
+    UnsavedReporter,
+
+    /// A host model reference whose key isn't an integer: the reports columns hold integer keys
+    /// (`REPORTS_KEY_TYPE=bigint`).
+    #[error("Only integer model keys are supported, [{}#{}] given.", .0.kind, .0.id)]
+    #[status(422)]
+    UnsupportedKey(ModelRef),
+
+    /// A report that isn't stored (it was deleted since it was read).
+    #[error("Report [{0}] does not exist.")]
+    #[status(404)]
+    MissingReport(i64),
+
+    /// An approvals refusal while opening or deciding moderation, such as a quorum the moderators
+    /// can never meet. Responds 422: the status derive can't forward approvals' own status.
+    #[error(transparent)]
+    #[status(422)]
+    Approvals(Box<ApprovalsError>),
+
+    /// A setting the package can't run with (the PHP `InvalidConfigurationException`).
+    #[error("{0}")]
+    #[status(500)]
+    InvalidConfiguration(ConfigError),
+
+    /// A framework error: the database or the container failed.
+    #[error("{0}")]
+    #[status(500)]
+    Framework(laravel::Error),
+}
+
+impl From<laravel::Error> for ReportsError {
+    fn from(error: laravel::Error) -> Self {
+        Self::lift(error)
+    }
+}
+
+impl From<ApprovalsError> for ReportsError {
+    fn from(error: ApprovalsError) -> Self {
+        match error {
+            ApprovalsError::Framework(inner) => Self::lift(inner),
+            other => Self::Approvals(Box::new(other)),
+        }
+    }
+}
+
+impl From<ConfigError> for ReportsError {
+    fn from(error: ConfigError) -> Self {
+        Self::InvalidConfiguration(error)
+    }
+}
+
+impl ReportsError {
+    /// The package error inside a framework error (one that crossed a transaction or a
+    /// listener), else the framework error itself.
+    #[must_use]
+    pub fn lift(error: laravel::Error) -> Self {
+        if let Some(reports) = error.downcast_ref::<Self>() {
+            return reports.clone();
+        }
+        if let Some(approvals) = error.downcast_ref::<ApprovalsError>() {
+            return Self::Approvals(Box::new(approvals.clone()));
+        }
+        Self::Framework(error)
+    }
+
+    /// Approvals' error, when it refused the call.
+    #[must_use]
+    pub fn approvals(&self) -> Option<&ApprovalsError> {
+        match self {
+            Self::Approvals(error) => Some(error),
+            Self::NotAModerator { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+/// The package error as a framework error, unwrapping a framework error it wrapped.
+pub(crate) fn framework(error: ReportsError) -> laravel::Error {
+    match error {
+        ReportsError::Framework(inner) => inner,
+        other => laravel::Error::from(other),
+    }
+}
