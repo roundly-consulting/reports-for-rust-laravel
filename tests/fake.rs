@@ -1,5 +1,8 @@
 //! The recording fake.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::sync::Arc;
@@ -64,10 +67,10 @@ async fn the_fake_records_every_call_and_still_runs_it(app: Application) -> lara
     assert_eq!(fake.pruned(), vec![Prune::older_than(5).force()]);
 
     // The reads answer for real.
-    assert_eq!(api.reasons().len(), 6);
+    assert_eq!(api.reasons()?.len(), 6);
     assert_eq!(api.reason_label("in-house"), "in-house");
-    assert_eq!(api.default_reason(), "other");
-    assert!(api.allows_reason("spam"));
+    assert_eq!(api.default_reason()?, "other");
+    assert!(api.allows_reason("spam")?);
     assert_eq!(api.reports_about(&subject, None).await?.len(), 2);
     assert_eq!(api.reports_by(&common::r(&ada)).await?.len(), 2);
     assert_eq!(api.report_count(&subject, None).await?, 2);

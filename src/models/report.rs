@@ -7,6 +7,7 @@ use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 use crate::enums::{Reason, Status};
 use crate::error::ReportsError;
 use crate::helper::api;
+use crate::keys::{self, HostKey};
 
 /// One report about a host model (`reports`): who filed it (a reporter, a guest identifier, or
 /// nobody), what it is about, its reason and status, and who settled it. Soft-deleted when pruned,
@@ -20,15 +21,15 @@ pub struct Report {
     /// The reporter's morph name; `None` for a guest or anonymous report.
     pub reporter_type: Option<String>,
     /// The reporter's key.
-    pub reporter_id: Option<i64>,
+    pub reporter_id: Option<HostKey>,
     /// The reported subject's morph name.
     pub reported_type: Option<String>,
     /// The reported subject's key.
-    pub reported_id: Option<i64>,
+    pub reported_id: Option<HostKey>,
     /// The resolver's morph name; `None` for a system decision.
     pub resolved_by_type: Option<String>,
     /// The resolver's key.
-    pub resolved_by_id: Option<i64>,
+    pub resolved_by_id: Option<HostKey>,
     /// Where it is in its lifecycle.
     #[default]
     pub status: Status,
@@ -54,9 +55,9 @@ impl HasApprovals for Report {}
 
 impl RequiresApproval for Report {}
 
-fn reference(kind: Option<&String>, id: Option<i64>) -> Option<ModelRef> {
+fn reference(kind: Option<&String>, id: Option<&HostKey>) -> Option<ModelRef> {
     match (kind, id) {
-        (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), RefKey::Int(id))),
+        (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), keys::to_ref(id))),
         _ => None,
     }
 }
@@ -110,40 +111,41 @@ impl Report {
         Self::status.is_in(Status::OPEN)
     }
 
-    /// Reports about `subject`. A non-integer key matches nothing (the columns hold integers).
+    /// Reports about `subject`. A key this build doesn't store, or a non-canonical spelling of
+    /// one (`"05"`), matches nothing.
     #[must_use]
     pub fn about(subject: &ModelRef) -> Condition {
-        match subject.id {
-            RefKey::Int(id) => Self::reported_type.eq(Some(subject.kind.clone())) & Self::reported_id.eq(Some(id)),
-            RefKey::String(_) => laravel::db::any(Vec::<Condition>::new()),
+        match keys::parse(&subject.id) {
+            Some(id) => Self::reported_type.eq(Some(subject.kind.clone())) & Self::reported_id.eq(Some(id)),
+            None => laravel::db::any(Vec::<Condition>::new()),
         }
     }
 
-    /// Reports filed by `reporter`. A non-integer key matches nothing.
+    /// Reports filed by `reporter`. A key this build doesn't store matches nothing.
     #[must_use]
     pub fn by(reporter: &ModelRef) -> Condition {
-        match reporter.id {
-            RefKey::Int(id) => Self::reporter_type.eq(Some(reporter.kind.clone())) & Self::reporter_id.eq(Some(id)),
-            RefKey::String(_) => laravel::db::any(Vec::<Condition>::new()),
+        match keys::parse(&reporter.id) {
+            Some(id) => Self::reporter_type.eq(Some(reporter.kind.clone())) & Self::reporter_id.eq(Some(id)),
+            None => laravel::db::any(Vec::<Condition>::new()),
         }
     }
 
     /// Who filed it; `None` for a guest or anonymous report.
     #[must_use]
     pub fn reporter(&self) -> Option<ModelRef> {
-        reference(self.reporter_type.as_ref(), self.reporter_id)
+        reference(self.reporter_type.as_ref(), self.reporter_id.as_ref())
     }
 
     /// What it is about.
     #[must_use]
     pub fn reported(&self) -> Option<ModelRef> {
-        reference(self.reported_type.as_ref(), self.reported_id)
+        reference(self.reported_type.as_ref(), self.reported_id.as_ref())
     }
 
     /// Who settled it; `None` while open or for a system decision.
     #[must_use]
     pub fn resolved_by(&self) -> Option<ModelRef> {
-        reference(self.resolved_by_type.as_ref(), self.resolved_by_id)
+        reference(self.resolved_by_type.as_ref(), self.resolved_by_id.as_ref())
     }
 
     /// This report as a host-model reference (`report`, its key): what approvals stores.
@@ -234,7 +236,7 @@ impl ReportFactory {
     ///
     /// # Panics
     ///
-    /// When the reference has a non-integer key (the reports columns hold integers).
+    /// When the reference's key isn't one this build stores ([`HostKey`]).
     #[must_use]
     pub fn for_reporter(self, reporter: &ModelRef) -> Self {
         let (kind, id) = parts(reporter);
@@ -245,7 +247,7 @@ impl ReportFactory {
     ///
     /// # Panics
     ///
-    /// When the reference has a non-integer key.
+    /// When the reference's key isn't one this build stores.
     #[must_use]
     pub fn against(self, subject: &ModelRef) -> Self {
         let (kind, id) = parts(subject);
@@ -281,7 +283,7 @@ impl ReportFactory {
     ///
     /// # Panics
     ///
-    /// When the reference has a non-integer key.
+    /// When the reference's key isn't one this build stores.
     #[must_use]
     pub fn resolved(self, by: Option<&ModelRef>) -> Self {
         let by = by.map(parts);
@@ -320,7 +322,7 @@ impl ReportFactory {
                 .unwrap_or_else(|| format!("{:064x}", fake.number(0_u64..=u64::MAX)));
             report
                 .reporter_type(None::<String>)
-                .reporter_id(None::<i64>)
+                .reporter_id(None::<HostKey>)
                 .guest_identifier(Some(identifier))
         })
     }
@@ -334,12 +336,14 @@ impl ReportFactory {
 
 // A factory is test tooling: a string key here is a mistake in the test, not host input.
 #[allow(clippy::panic)]
-fn parts(reference: &ModelRef) -> (String, i64) {
-    match reference.id {
-        RefKey::Int(id) => (reference.kind.clone(), id),
-        RefKey::String(ref id) => panic!(
-            "the reports columns hold integer keys; [{}] has the key [{id}]",
-            reference.kind
+fn parts(reference: &ModelRef) -> (String, HostKey) {
+    match keys::parse(&reference.id) {
+        Some(id) => (reference.kind.clone(), id),
+        None => panic!(
+            "the reports columns hold {} keys; [{}] has the key [{}]",
+            keys::described(),
+            reference.kind,
+            reference.id
         ),
     }
 }

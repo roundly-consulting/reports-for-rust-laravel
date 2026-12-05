@@ -28,17 +28,21 @@ settled reports are pruned. The twin of `reports-for-laravel`, sharing its table
 ## Installation
 
 Requires Rust 1.99 and Laravel Rust 0.2. Moderation runs on `approvals-for-rust-laravel`, whose
-provider you register, and the examples build references with the toolkit's `ModelRef`:
+provider you register first. `ModelRef` comes re-exported from this crate:
 
 ```bash
 cargo add reports-for-rust-laravel
 cargo add approvals-for-rust-laravel
-cargo add package-toolkit-for-rust-laravel
 ```
 
-Your app's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
-`database-mysql`) completes the build. The crate's `sqlite` / `postgres` / `mysql` features are for
-standalone builds, tests and docs.rs only.
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build. Hosts keyed by UUID or ULID (`REPORTS_KEY_TYPE`) enable one
+feature in `Cargo.toml`:
+
+```toml
+reports-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+```
 
 ## Usage
 
@@ -60,7 +64,7 @@ impl HasReports for Post {}
 File a report and settle it:
 
 ```rust
-use reports_for_rust_laravel::{Decision, Reason, reports};
+use reports_for_rust_laravel::{Decision, ModelRef, Reason, reports};
 
 // A user reports a post.
 let report = ada

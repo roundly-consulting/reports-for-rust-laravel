@@ -43,16 +43,28 @@ pub trait ReportsApi: Send + Sync {
     async fn prune(&self, input: Prune) -> Result<u64, ReportsError>;
 
     /// The allowed reasons with their labels, in order.
-    fn reasons(&self) -> Vec<ReasonOption>;
+    ///
+    /// # Errors
+    ///
+    /// Outside a running application.
+    fn reasons(&self) -> Result<Vec<ReasonOption>, ReportsError>;
 
     /// The label of a reason slug (the slug itself for a custom reason).
     fn reason_label(&self, slug: &str) -> String;
 
     /// The reason a report is filed under when none is given.
-    fn default_reason(&self) -> String;
+    ///
+    /// # Errors
+    ///
+    /// Outside a running application.
+    fn default_reason(&self) -> Result<String, ReportsError>;
 
     /// Whether a report may be filed under `slug`.
-    fn allows_reason(&self, slug: &str) -> bool;
+    ///
+    /// # Errors
+    ///
+    /// Outside a running application.
+    fn allows_reason(&self, slug: &str) -> Result<bool, ReportsError>;
 
     /// The reports about `subject` (on `status` when given), oldest first.
     async fn reports_about(&self, subject: &ModelRef, status: Option<Status>) -> Result<Vec<Report>, ReportsError>;

@@ -17,6 +17,19 @@ All notable changes to `reports-for-rust-laravel` are documented in this file. T
 - `reports:prune` and `reports:recount` commands, host-model traits, query scopes and `ReportsFake`.
 - `report_from(reporter).about(subject)`, the reporter-first builder (PHP `Reports::from`).
 - The boot refuses an application without `ApprovalsServiceProvider`.
+- UUID and ULID host keys (`REPORTS_KEY_TYPE=uuid|ulid`, as in PHP) with the `uuid-keys` /
+  `ulid-keys` feature; `HostKey` and `host_key_type()` name the build's type.
+- `ModelRef`, `RefKey`, `async_trait` and the enums' `Helpers` are re-exported, so hosts don't add
+  the toolkit or the enums crate for them.
+- CI runs the doctests and the string-key builds.
+
+### Changed
+
+- `reports()`, `ReportsConfig::current()` and every manager call return an error outside a running
+  application instead of panicking; `reasons()`, `default_reason()` and `allows_reason()` return
+  `Result`.
+- A host key given as text is read only in its canonical spelling: `"5"` names row 5, `"05"`, `"+5"`
+  and `" 5"` are `UnsupportedKey`.
 
 ### Fixed
 

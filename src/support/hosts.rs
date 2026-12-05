@@ -8,13 +8,14 @@ use std::sync::RwLock;
 use laravel::db::col;
 use laravel::model::Model;
 use package_toolkit_for_rust_laravel::database;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::ReportsError;
+use crate::keys::{self, HostKey};
 
 type Boxed<T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send>>;
 /// Reads the row keyed `id`, locking it `FOR UPDATE` when the flag is set: whether it exists.
-type ExistsFn = fn(i64, bool) -> Boxed<bool>;
+type ExistsFn = fn(HostKey, bool) -> Boxed<bool>;
 
 /// The registry, one entry per morph name.
 #[derive(Default)]
@@ -34,7 +35,7 @@ impl std::fmt::Debug for HostModels {
 
 impl HostModels {
     /// Registers `M`.
-    pub(crate) fn register<M: Model<Key = i64>>(&self) {
+    pub(crate) fn register<M: Model<Key = HostKey>>(&self) {
         if let Ok(mut entries) = self.entries.write() {
             entries.insert(M::META.morph, exists::<M>);
         }
@@ -57,7 +58,7 @@ impl HostModels {
     }
 }
 
-fn exists<M: Model<Key = i64>>(id: i64, lock: bool) -> Boxed<bool> {
+fn exists<M: Model<Key = HostKey>>(id: HostKey, lock: bool) -> Boxed<bool> {
     Box::pin(async move {
         let query = database::query::<M>().filter(col(format!("{}.{}", M::META.table, M::META.key.name())).eq(id));
         let query = if lock { query.lock_for_update() } else { query };
@@ -65,10 +66,8 @@ fn exists<M: Model<Key = i64>>(id: i64, lock: bool) -> Boxed<bool> {
     })
 }
 
-/// The integer key of `model`.
-pub(crate) fn key(model: &ModelRef) -> Result<i64, ReportsError> {
-    match &model.id {
-        RefKey::Int(id) => Ok(*id),
-        RefKey::String(_) => Err(ReportsError::UnsupportedKey(model.clone())),
-    }
+/// The key of `model` as this build stores it ([`HostKey`]), in its canonical spelling only:
+/// `"05"` never names row 5.
+pub(crate) fn key(model: &ModelRef) -> Result<HostKey, ReportsError> {
+    keys::parse(&model.id).ok_or_else(|| ReportsError::UnsupportedKey(model.clone()))
 }

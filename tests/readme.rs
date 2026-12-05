@@ -1,5 +1,8 @@
 //! The README's usage example, run as written.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use laravel::testing::prelude::*;
@@ -35,4 +38,31 @@ async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     assert_eq!(report.status, Status::Resolved);
     assert_eq!(report.resolution_note.as_deref(), Some("Removed."));
     Ok(())
+}
+
+#[tokio::test]
+async fn outside_an_application_the_api_is_an_error_not_a_panic() {
+    use reports_for_rust_laravel::{NewReport, ReportsApi, ReportsConfig, ReportsManager, report};
+
+    assert!(reports().await.is_err());
+    let subject = ModelRef::new("post", 1_i64);
+    let manager = ReportsManager;
+    let errors = [
+        manager
+            .create(NewReport::about(subject.clone()))
+            .await
+            .err()
+            .map(|e| e.to_string()),
+        manager.reasons().err().map(|e| e.to_string()),
+        manager.default_reason().err().map(|e| e.to_string()),
+        manager.allows_reason("spam").err().map(|e| e.to_string()),
+        report(subject.clone()).create().await.err().map(|e| e.to_string()),
+        ReportsConfig::current().err().map(|e| e.to_string()),
+        manager.report_count(&subject, None).await.err().map(|e| e.to_string()),
+        manager.open_counts(1).await.err().map(|e| e.to_string()),
+    ];
+    for error in errors {
+        let error = error.unwrap_or_else(|| panic!("ran outside an application"));
+        assert!(error.contains("needs a running Laravel Rust application"), "{error}");
+    }
 }

@@ -1,5 +1,8 @@
 //! The host-model traits, the read side and the query scopes.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use laravel::db::{self, col};

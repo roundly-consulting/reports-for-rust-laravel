@@ -36,7 +36,7 @@ impl PruneReports {
     pub async fn execute(&self, input: Prune) -> Result<u64, ReportsError> {
         let days = input
             .days
-            .or(ReportsConfig::current().prune_after_days.0)
+            .or(ReportsConfig::current()?.prune_after_days.0)
             .ok_or(ReportsError::MissingPruneWindow)?;
         let now = now();
         let seconds = i64::try_from(days.saturating_mul(86_400)).unwrap_or(i64::MAX);

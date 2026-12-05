@@ -35,8 +35,8 @@ impl CreateReport {
     /// [`ReportsError::UnsupportedKey`], [`ReportsError::UnknownReason`] and
     /// [`ReportsError::Duplicate`].
     pub async fn execute(&self, input: NewReport) -> Result<Report, ReportsError> {
-        let config = ReportsConfig::current();
-        let hosts = laravel::resolve::<HostModels>().await?;
+        let config = ReportsConfig::current()?;
+        let hosts = package_toolkit_for_rust_laravel::app::resolve::<HostModels>().await?;
         let subject_id = key(&input.subject)?;
         let reporter_id = input.reporter.as_ref().map(key).transpose()?;
         if hosts.exists(&input.subject, false).await? == Some(false) {

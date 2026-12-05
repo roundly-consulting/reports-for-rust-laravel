@@ -1,5 +1,8 @@
 //! The settings: defaults, blanks, and the values that stop the application.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use approvals_for_rust_laravel::ApprovalRule;
@@ -28,7 +31,7 @@ fn without_migrations() -> Application {
 #[laravel::test(app = common::create)]
 async fn the_defaults_match_the_php_twin(app: Application) -> laravel::Result<()> {
     app.boot().await?;
-    let config = ReportsConfig::current();
+    let config = ReportsConfig::current()?;
     assert!(config.run_migrations);
     assert_eq!(config.table, "reports");
     assert_eq!(config.default_reason(), "other");
@@ -58,7 +61,7 @@ async fn the_defaults_match_the_php_twin(app: Application) -> laravel::Result<()
 #[laravel::test(app = blanks)]
 async fn blank_settings_read_as_not_set(app: Application) -> laravel::Result<()> {
     app.boot().await?;
-    let config = ReportsConfig::current();
+    let config = ReportsConfig::current()?;
     assert_eq!(config.default_reason(), "other");
     assert_eq!(config.reasons.0.len(), 6);
     assert_eq!(config.duplicate_scope, DuplicateScope::Open);

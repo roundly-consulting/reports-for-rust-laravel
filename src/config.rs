@@ -8,6 +8,7 @@ use laravel::config::Section;
 use package_toolkit_for_rust_laravel::config::{ConfigError, ensure_one_of};
 
 use crate::enums::Reason;
+use crate::keys;
 
 /// The package's settings, read from the environment (the PHP twin's `config/reports.php`).
 ///
@@ -28,8 +29,9 @@ pub struct ReportsConfig {
     #[env("REPORTS_TABLE", default = "reports")]
     pub table: String,
 
-    /// The key type of the reporter, reported and resolver columns (`REPORTS_KEY_TYPE`): only
-    /// `bigint` is supported.
+    /// The key type of the reporter, reported and resolver columns (`REPORTS_KEY_TYPE`): `bigint`,
+    /// `uuid` or `ulid`. It must be the type this build stores ([`host_key_type`](crate::host_key_type)):
+    /// `uuid` and `ulid` need the `uuid-keys` / `ulid-keys` feature.
     #[env("REPORTS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -87,16 +89,22 @@ pub struct ReportsConfig {
 
 impl ReportsConfig {
     /// The settings of the running application.
-    pub fn current() -> Self {
-        laravel::config().section::<Self>().clone()
+    ///
+    /// # Errors
+    ///
+    /// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+    /// application (never a panic).
+    pub fn current() -> laravel::Result<Self> {
+        package_toolkit_for_rust_laravel::app::ensure_running("ReportsConfig::current()")?;
+        Ok(laravel::config().section::<Self>().clone())
     }
 
     /// Checks the settings together, as the PHP twin's strict readers do one by one.
     ///
     /// # Errors
     ///
-    /// The first problem: a table other than `reports`, a key type other than `bigint`, or a
-    /// default quorum of zero.
+    /// The first problem: a table other than `reports`, a key type other than the one this build
+    /// stores, a primary key type other than `bigint`, or a default quorum of zero.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if !matches!(self.table.trim(), "" | "reports") {
             return Err(ConfigError::invalid(
@@ -105,7 +113,18 @@ impl ReportsConfig {
                 "expected reports (table names are fixed at compile time in Laravel Rust)",
             ));
         }
-        ensure_one_of("reports.key_type", or_bigint(&self.key_type), &["bigint"])?;
+        let key_type = or_bigint(&self.key_type).to_ascii_lowercase();
+        ensure_one_of("reports.key_type", &key_type, &["bigint", "uuid", "ulid"])?;
+        if key_type != keys::host_key_type() {
+            return Err(ConfigError::invalid(
+                "reports.key_type",
+                &self.key_type,
+                format!(
+                    "expected {}, the type this build stores (enable the `uuid-keys` or `ulid-keys` feature for another)",
+                    keys::host_key_type()
+                ),
+            ));
+        }
         ensure_one_of(
             "reports.primary_key_type",
             or_bigint(&self.primary_key_type),

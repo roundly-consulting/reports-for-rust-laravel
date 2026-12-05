@@ -3,22 +3,23 @@
 //! [`reports()`](crate::reports), so a fake sees each call.
 
 use laravel::model::Model;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::data::NewReport;
 use crate::enums::Status;
 use crate::error::ReportsError;
 use crate::helper::{PendingReport, api, report};
+use crate::keys::{self, HostKey};
 use crate::models::Report;
 
-fn reference<M: Model<Key = i64>>(model: &M) -> ModelRef {
-    ModelRef::new(M::META.morph, RefKey::Int(*M::META.key.get(model)))
+fn reference<M: Model<Key = HostKey>>(model: &M) -> ModelRef {
+    ModelRef::new(M::META.morph, keys::to_ref(M::META.key.get(model)))
 }
 
 /// A host model that files reports (a user). Register it with
 /// [`ReportsServiceProvider::reporter`](crate::ReportsServiceProvider::reporter) so a reference to
 /// a missing row is refused.
-pub trait GivesReports: Model<Key = i64> + Send + Sync + 'static {
+pub trait GivesReports: Model<Key = HostKey> + Send + Sync + 'static {
     /// The reports it filed, oldest first.
     fn given_reports(&self) -> impl Future<Output = Result<Vec<Report>, ReportsError>> + Send {
         let me = reference(self);
@@ -47,7 +48,7 @@ pub trait GivesReports: Model<Key = i64> + Send + Sync + 'static {
 /// A host model reports are filed about (a post, a comment). Register it with
 /// [`ReportsServiceProvider::reportable`](crate::ReportsServiceProvider::reportable) so filings
 /// about one row serialise on its lock and a reference to a missing row is refused.
-pub trait HasReports: Model<Key = i64> + Send + Sync + 'static {
+pub trait HasReports: Model<Key = HostKey> + Send + Sync + 'static {
     /// The reports about it, oldest first.
     fn reports(&self) -> impl Future<Output = Result<Vec<Report>, ReportsError>> + Send {
         let me = reference(self);

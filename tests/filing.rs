@@ -1,5 +1,8 @@
 //! Filing reports: reasons, duplicates, guests and the filing guard.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use laravel::event;
@@ -74,7 +77,7 @@ async fn the_configured_default_reason_applies(app: Application) -> laravel::Res
     let _ = &app;
     let post = common::post("p").await?;
     assert_eq!(report(common::r(&post)).create().await?.reason, "spam");
-    assert_eq!(reports().await?.default_reason(), "spam");
+    assert_eq!(reports().await?.default_reason()?, "spam");
     Ok(())
 }
 
@@ -85,7 +88,7 @@ async fn an_unknown_reason_is_refused_without_writing(app: Application) -> larav
     let error = report(common::r(&post)).reason("angry").create().await.unwrap_err();
     assert!(matches!(error, ReportsError::UnknownReason { ref slug, .. } if slug == "angry"));
     assert_eq!(Report::query().count().await?, 0);
-    assert!(!reports().await?.allows_reason("angry"));
+    assert!(!reports().await?.allows_reason("angry")?);
     Ok(())
 }
 
@@ -95,7 +98,7 @@ async fn configured_custom_reasons_are_allowed_and_labelled_by_slug(app: Applica
     let post = common::post("p").await?;
     assert_eq!(report(common::r(&post)).reason("scam").create().await?.reason, "scam");
     let api = reports().await?;
-    let reasons: Vec<(String, String)> = api.reasons().into_iter().map(|r| (r.slug, r.label)).collect();
+    let reasons: Vec<(String, String)> = api.reasons()?.into_iter().map(|r| (r.slug, r.label)).collect();
     assert_eq!(
         reasons,
         vec![
@@ -103,7 +106,7 @@ async fn configured_custom_reasons_are_allowed_and_labelled_by_slug(app: Applica
             ("scam".to_owned(), "scam".to_owned())
         ]
     );
-    assert!(!api.allows_reason("abuse"));
+    assert!(!api.allows_reason("abuse")?);
     let error = report(common::r(&post)).reason("abuse").create().await.unwrap_err();
     assert_eq!(
         error.to_string(),
@@ -117,7 +120,7 @@ async fn any_slug_is_allowed_when_unknown_reasons_are_on(app: Application) -> la
     let _ = &app;
     let post = common::post("p").await?;
     assert_eq!(report(common::r(&post)).reason("angry").create().await?.reason, "angry");
-    assert!(reports().await?.allows_reason("whatever"));
+    assert!(reports().await?.allows_reason("whatever")?);
     Ok(())
 }
 
@@ -231,6 +234,45 @@ async fn a_string_key_is_refused(app: Application) -> laravel::Result<()> {
     );
     let api = reports().await?;
     assert!(api.reports_about(&ModelRef::new("video", "abc"), None).await.is_err());
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn an_integer_key_is_read_only_in_its_canonical_spelling(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let post = common::post("p").await?;
+    let ada = common::user("ada").await?;
+    // `"5"` names row 5, as PHP's `(string) (int) $key === $key`.
+    let filed = report(ModelRef::new("PostTestModel", post.id.to_string()))
+        .by(ModelRef::new("UserTestModel", ada.id.to_string()))
+        .create()
+        .await?;
+    assert_eq!(filed.reported(), Some(common::r(&post)));
+    assert_eq!(filed.reporter(), Some(common::r(&ada)));
+    let api = reports().await?;
+    assert_eq!(
+        api.report_count(&ModelRef::new("PostTestModel", post.id.to_string()), None)
+            .await?,
+        1
+    );
+    // `"05"`, `"+5"` and `" 5"` never alias it.
+    for spelling in [
+        format!("0{}", post.id),
+        format!("+{}", post.id),
+        format!(" {}", post.id),
+    ] {
+        let subject = ModelRef::new("PostTestModel", spelling.clone());
+        let error = report(subject.clone()).create().await.unwrap_err();
+        assert!(
+            matches!(error, ReportsError::UnsupportedKey(_)),
+            "{spelling}: {error:?}"
+        );
+        assert!(api.report_count(&subject, None).await.is_err(), "{spelling}");
+        assert!(
+            Report::query().filter(Report::about(&subject)).get().await?.is_empty(),
+            "{spelling}"
+        );
+    }
     Ok(())
 }
 

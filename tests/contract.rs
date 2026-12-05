@@ -1,6 +1,9 @@
 //! The PHP twin's contract fixtures: the reports table and a fixed scenario's vocabulary, stored
 //! rows, event sequence and error messages.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::sync::{LazyLock, Mutex};
@@ -303,8 +306,8 @@ async fn the_wire_matches_the_php_twin(app: Application) -> laravel::Result<()> 
     let fixture = json!({
         "statuses": statuses,
         "open_statuses": Status::OPEN.iter().map(|status| status.as_str()).collect::<Vec<_>>(),
-        "reasons": api.reasons(),
-        "default_reason": api.default_reason(),
+        "reasons": api.reasons()?,
+        "default_reason": api.default_reason()?,
         "custom_reason_label": api.reason_label("custom-slug"),
         "moderation": {
             "subject": {

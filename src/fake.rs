@@ -357,7 +357,7 @@ impl ReportsApi for ReportsFake {
         Ok(count)
     }
 
-    fn reasons(&self) -> Vec<ReasonOption> {
+    fn reasons(&self) -> Result<Vec<ReasonOption>, ReportsError> {
         self.manager.reasons()
     }
 
@@ -365,11 +365,11 @@ impl ReportsApi for ReportsFake {
         self.manager.reason_label(slug)
     }
 
-    fn default_reason(&self) -> String {
+    fn default_reason(&self) -> Result<String, ReportsError> {
         self.manager.default_reason()
     }
 
-    fn allows_reason(&self, slug: &str) -> bool {
+    fn allows_reason(&self, slug: &str) -> Result<bool, ReportsError> {
         self.manager.allows_reason(slug)
     }
 

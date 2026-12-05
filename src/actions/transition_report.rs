@@ -33,7 +33,7 @@ impl TransitionReport {
         to: Status,
         decision: Option<&Decision>,
     ) -> Result<Option<Status>, ReportsError> {
-        let strict = ReportsConfig::current().strict_transitions;
+        let strict = ReportsConfig::current()?.strict_transitions;
         let mut working = report.clone();
         let from = transaction(async || {
             sync_with_locked_row(&mut working).await?;
@@ -52,7 +52,7 @@ impl TransitionReport {
                 update!(working {
                     status: to,
                     resolved_by_type: None::<String>,
-                    resolved_by_id: None::<i64>,
+                    resolved_by_id: None::<crate::keys::HostKey>,
                     resolution_note: None::<String>,
                     resolved_at: None,
                 })

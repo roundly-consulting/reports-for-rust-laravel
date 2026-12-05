@@ -2,6 +2,9 @@
 //! listener on the report model) is reported, never returned: the write is stored, so a caller
 //! must not retry it, and the package's own after-write events still fire.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use approvals_for_rust_laravel::events::ApprovalRoundOpened;

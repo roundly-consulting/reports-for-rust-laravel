@@ -43,43 +43,55 @@ impl ReportsApi for ReportsManager {
         PruneReports::new().execute(input).await
     }
 
-    fn reasons(&self) -> Vec<ReasonOption> {
-        reasons::options(&ReportsConfig::current())
+    fn reasons(&self) -> Result<Vec<ReasonOption>, ReportsError> {
+        Ok(reasons::options(&ReportsConfig::current()?))
     }
 
     fn reason_label(&self, slug: &str) -> String {
         reasons::label(slug)
     }
 
-    fn default_reason(&self) -> String {
-        ReportsConfig::current().default_reason().to_owned()
+    fn default_reason(&self) -> Result<String, ReportsError> {
+        Ok(ReportsConfig::current()?.default_reason().to_owned())
     }
 
-    fn allows_reason(&self, slug: &str) -> bool {
-        reasons::is_allowed(&ReportsConfig::current(), slug)
+    fn allows_reason(&self, slug: &str) -> Result<bool, ReportsError> {
+        Ok(reasons::is_allowed(&ReportsConfig::current()?, slug))
     }
 
     async fn reports_about(&self, subject: &ModelRef, status: Option<Status>) -> Result<Vec<Report>, ReportsError> {
+        running()?;
         reads::about(subject, status).await
     }
 
     async fn open_reports_about(&self, subject: &ModelRef) -> Result<Vec<Report>, ReportsError> {
+        running()?;
         reads::open_about(subject).await
     }
 
     async fn reports_by(&self, reporter: &ModelRef) -> Result<Vec<Report>, ReportsError> {
+        running()?;
         reads::by(reporter).await
     }
 
     async fn report_count(&self, subject: &ModelRef, status: Option<Status>) -> Result<u64, ReportsError> {
+        running()?;
         reads::count(subject, status).await
     }
 
     async fn is_reported_by(&self, subject: &ModelRef, reporter: &ModelRef) -> Result<bool, ReportsError> {
+        running()?;
         reads::is_reported_by(subject, reporter).await
     }
 
     async fn open_counts(&self, minimum: u64) -> Result<Vec<SubjectCount>, ReportsError> {
+        running()?;
         reads::open_counts(minimum).await
     }
+}
+
+/// `Ok` inside a running application: the reads run on its database, which would otherwise panic
+/// outside one.
+fn running() -> Result<(), ReportsError> {
+    Ok(package_toolkit_for_rust_laravel::app::ensure_running("ReportsManager")?)
 }

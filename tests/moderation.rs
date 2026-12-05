@@ -1,5 +1,8 @@
 //! Multi-moderator sign-off on the approvals engine.
 
+// Integer host keys; `tests/string_keys.rs` covers the `uuid-keys` / `ulid-keys` builds.
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use approvals_for_rust_laravel::events::ApprovalRequestResolved;

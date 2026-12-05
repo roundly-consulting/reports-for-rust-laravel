@@ -39,6 +39,7 @@ mod error;
 pub mod events;
 mod fake;
 mod helper;
+mod keys;
 /// The listener that settles moderated reports.
 pub mod listeners;
 mod manager;
@@ -55,7 +56,14 @@ pub use enums::{Reason, Status};
 pub use error::ReportsError;
 pub use fake::{RecordedDecision, RecordedReport, RecordedStatusChange, ReportsFake};
 pub use helper::{PendingModeration, PendingReport, ReporterFirst, moderate, report, report_from, reports};
+pub use keys::{HostKey, host_key_type};
 pub use manager::ReportsManager;
 pub use models::{Report, ReportFactory};
 pub use provider::ReportsServiceProvider;
 pub use traits::{GivesReports, HasReports};
+
+// Hosts pass host models (`ModelRef`), implement the contract (`async_trait`) and read the enum
+// labels (`Helpers`) without adding the toolkit or the enums crate themselves.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};

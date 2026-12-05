@@ -6,7 +6,7 @@
 //! ```ignore
 //! use reports_for_rust_laravel::scopes;
 //!
-//! // Posts with more than three open reports, most reported first (`reportedMoreThan` +
+//! // Posts with more than three pending reports, most reported first (`reportedMoreThan` +
 //! // `mostReported`).
 //! let posts = Post::query()
 //!     .filter(scopes::reported_more_than::<Post>(3, Some(Status::Pending)))
@@ -15,7 +15,9 @@
 //!     .await?;
 //!
 //! // The count as a column on a table query (`withReportCounts`).
-//! let rows = db::table("posts").add_select([scopes::report_count::<Post>(None).alias("reports_count")]);
+//! let rows = db::table("posts")
+//!     .select(["id"])
+//!     .add_select([scopes::report_count::<Post>(None).alias("reports_count")]);
 //! ```
 
 use laravel::db::{self, Builder, Condition, Expr, col};

@@ -37,7 +37,7 @@ impl OpenModeration {
         if input.moderators.is_empty() {
             return Err(ReportsError::MissingModerators { report: input.report });
         }
-        let config = ReportsConfig::current();
+        let config = ReportsConfig::current()?;
         let rule = input.rule.unwrap_or(config.moderation_default_rule.0);
         let quorum = input.quorum.or_else(|| {
             config

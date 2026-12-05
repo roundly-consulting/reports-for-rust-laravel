@@ -1,11 +1,12 @@
 //! The read side: a subject's reports, a reporter's, counts, and the per-subject open counts.
 
 use laravel::db::{self, Builder, col};
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::data::SubjectCount;
 use crate::enums::Status;
 use crate::error::ReportsError;
+use crate::keys::{self, HostKey};
 use crate::models::Report;
 use crate::support::hosts::key;
 
@@ -56,7 +57,7 @@ pub(crate) async fn is_reported_by(subject: &ModelRef, reporter: &ModelRef) -> R
 #[derive(Debug, db::FromRow)]
 struct Row {
     reported_type: Option<String>,
-    reported_id: Option<i64>,
+    reported_id: Option<HostKey>,
     open_count: i64,
 }
 
@@ -77,7 +78,7 @@ pub(crate) async fn open_counts(minimum: u64) -> Result<Vec<SubjectCount>, Repor
         .into_iter()
         .filter_map(|row| match (row.reported_type, row.reported_id) {
             (Some(kind), Some(id)) => Some(SubjectCount {
-                subject: ModelRef::new(kind, RefKey::Int(id)),
+                subject: ModelRef::new(kind, keys::to_ref(&id)),
                 open_reports: u64::try_from(row.open_count).unwrap_or(0),
             }),
             _ => None,

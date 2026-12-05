@@ -8,9 +8,25 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .create("reports", |table| {
             table.id();
             // Nullable: a guest or anonymous report has no reporter, a system action no resolver.
-            table.nullable_morphs("reporter");
-            table.nullable_morphs("reported");
-            table.nullable_morphs("resolved_by");
+            // `REPORTS_KEY_TYPE`: the crate's `uuid-keys` / `ulid-keys` feature picks the columns.
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
+            {
+                table.nullable_morphs("reporter");
+                table.nullable_morphs("reported");
+                table.nullable_morphs("resolved_by");
+            }
+            #[cfg(feature = "uuid-keys")]
+            {
+                table.nullable_uuid_morphs("reporter");
+                table.nullable_uuid_morphs("reported");
+                table.nullable_uuid_morphs("resolved_by");
+            }
+            #[cfg(feature = "ulid-keys")]
+            {
+                table.nullable_ulid_morphs("reporter");
+                table.nullable_ulid_morphs("reported");
+                table.nullable_ulid_morphs("resolved_by");
+            }
             table.string("status").default("pending").index();
             table.string("reason").index();
             table.text("description").nullable();
