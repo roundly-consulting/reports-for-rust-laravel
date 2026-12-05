@@ -15,3 +15,18 @@ All notable changes to `reports-for-rust-laravel` are documented in this file. T
 - Configurable reasons, duplicate prevention (`open` or `any` scope) and `ReportThresholdReached`.
 - Multi-moderator sign-off on `approvals-for-rust-laravel`, settled by its outcome.
 - `reports:prune` and `reports:recount` commands, host-model traits, query scopes and `ReportsFake`.
+- `report_from(reporter).about(subject)`, the reporter-first builder (PHP `Reports::from`).
+- The boot refuses an application without `ApprovalsServiceProvider`.
+
+### Fixed
+
+- A listener failing after the commit (a host `Report` listener, approvals' `ApprovalRoundOpened`)
+  is reported instead of failing a stored filing, status move or opened moderation.
+- A prune window reaching before 1000-01-01 prunes nothing instead of failing on PostgreSQL/MySQL.
+- `ReportsError::Approvals` responds with approvals' own status (403, 409 or 422), not always 422.
+- `pending_reports()` filters open reports in the query.
+
+### Removed
+
+- `From<&str>` on `Reasons`, `DuplicateScope`, `Count` and `ModerationRule` (a panicking path for
+  code defaults); `Reasons` implements `Default`.

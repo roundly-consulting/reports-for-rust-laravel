@@ -145,8 +145,23 @@ async fn an_inconsistent_setting_stops_the_boot() {
     }
 }
 
+#[laravel::test]
+async fn the_boot_refuses_an_app_without_the_approvals_provider() {
+    let error = testing_for_rust_laravel::app::configure(common::DIR, common::provider())
+        .with_envs([("DB_CONNECTION", "sqlite"), ("DATABASE_URL", "sqlite::memory:")])
+        .create()
+        .boot()
+        .await
+        .err()
+        .map_or_default(|error| error.to_string());
+    assert!(error.contains("ApprovalsServiceProvider"), "{error}");
+}
+
 #[test]
-#[should_panic(expected = "the default `x` is invalid")]
-fn an_invalid_code_default_panics() {
-    let _ = DuplicateScope::from("x");
+fn the_code_defaults_match_the_environment_defaults() {
+    use reports_for_rust_laravel::{Count, DuplicateScope, ModerationRule, Reasons};
+    assert_eq!(Reasons::default(), "".parse::<Reasons>().unwrap());
+    assert_eq!(DuplicateScope::default(), DuplicateScope::Open);
+    assert_eq!(Count::default(), Count(None));
+    assert_eq!(ModerationRule::default(), "".parse::<ModerationRule>().unwrap());
 }

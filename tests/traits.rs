@@ -122,3 +122,30 @@ async fn the_scopes_count_rank_and_filter_subjects(app: Application) -> laravel:
     assert_eq!(counts, vec![(quiet.id, 0), (busy.id, 3), (mid.id, 2)]);
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn pending_reports_filter_in_the_query(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = common::user("ada").await?;
+    let post = common::post("p").await?;
+    let open = ada.report(&common::r(&post)).create().await?;
+    let settled = common::user("bob").await?.report(&common::r(&post)).create().await?;
+    reports().await?.resolve(&settled, Decision::new()).await?;
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let recorder = seen.clone();
+    db::listen(move |query| {
+        if query.read && query.sql.contains("reports") {
+            recorder.lock().unwrap().push(query.sql.clone());
+        }
+    });
+
+    let pending = post.pending_reports().await?;
+
+    assert_eq!(
+        pending.iter().map(|report| report.id).collect::<Vec<_>>(),
+        vec![open.id]
+    );
+    let sql = seen.lock().unwrap().clone();
+    assert!(sql.iter().any(|sql| sql.contains("status")), "{sql:?}");
+    Ok(())
+}

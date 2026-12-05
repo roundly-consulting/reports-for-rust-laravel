@@ -54,7 +54,7 @@ pub use data::{Decision, Moderation, NewReport, Prune, ReasonOption, SubjectCoun
 pub use enums::{Reason, Status};
 pub use error::ReportsError;
 pub use fake::{RecordedDecision, RecordedReport, RecordedStatusChange, ReportsFake};
-pub use helper::{PendingModeration, PendingReport, moderate, report, reports};
+pub use helper::{PendingModeration, PendingReport, ReporterFirst, moderate, report, report_from, reports};
 pub use manager::ReportsManager;
 pub use models::{Report, ReportFactory};
 pub use provider::ReportsServiceProvider;

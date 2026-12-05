@@ -1,5 +1,5 @@
 use laravel::model::update;
-use laravel::time::SignedDuration;
+use laravel::time::{SignedDuration, Timestamp};
 
 use crate::config::ReportsConfig;
 use crate::data::Prune;
@@ -8,6 +8,11 @@ use crate::error::ReportsError;
 use crate::models::Report;
 
 use super::now;
+
+/// The earliest instant MySQL stores in a date-time column, `1000-01-01T00:00:00Z`.
+fn earliest() -> Timestamp {
+    Timestamp::from_second(-30_610_224_000).unwrap_or(Timestamp::MIN)
+}
 
 /// Deletes terminal (resolved, rejected or closed) reports created before the cutoff (the PHP
 /// `PruneReportsAction`). Soft-deletes by default; `force` deletes permanently, rows an earlier
@@ -35,9 +40,15 @@ impl PruneReports {
             .ok_or(ReportsError::MissingPruneWindow)?;
         let now = now();
         let seconds = i64::try_from(days.saturating_mul(86_400)).unwrap_or(i64::MAX);
-        let cutoff = now
+        // A window reaching before MySQL's earliest date: PostgreSQL and MySQL refuse to bind such
+        // a cutoff. Nothing stored is older, so nothing is pruned.
+        let Some(cutoff) = now
             .checked_sub(SignedDuration::from_secs(seconds))
-            .unwrap_or(laravel::time::Timestamp::MIN);
+            .ok()
+            .filter(|cutoff| *cutoff >= earliest())
+        else {
+            return Ok(0);
+        };
         let query = Report::query()
             .filter(Report::status.is_in(Status::TERMINAL))
             .filter(Report::created_at.lt(Some(cutoff)));

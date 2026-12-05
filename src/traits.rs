@@ -57,12 +57,7 @@ pub trait HasReports: Model<Key = i64> + Send + Sync + 'static {
     /// Its open reports (pending or in review), oldest first.
     fn pending_reports(&self) -> impl Future<Output = Result<Vec<Report>, ReportsError>> + Send {
         let me = reference(self);
-        async move {
-            let api = api().await?;
-            let mut reports = api.reports_about(&me, None).await?;
-            reports.retain(|report| report.status.is_open());
-            Ok(reports)
-        }
+        async move { api().await?.open_reports_about(&me).await }
     }
 
     /// How many reports it has (on `status` when given).

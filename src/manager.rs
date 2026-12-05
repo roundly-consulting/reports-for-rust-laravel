@@ -63,6 +63,10 @@ impl ReportsApi for ReportsManager {
         reads::about(subject, status).await
     }
 
+    async fn open_reports_about(&self, subject: &ModelRef) -> Result<Vec<Report>, ReportsError> {
+        reads::open_about(subject).await
+    }
+
     async fn reports_by(&self, reporter: &ModelRef) -> Result<Vec<Report>, ReportsError> {
         reads::by(reporter).await
     }

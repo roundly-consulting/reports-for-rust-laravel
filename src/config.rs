@@ -44,7 +44,7 @@ pub struct ReportsConfig {
 
     /// The allowed reason slugs (`REPORTS_REASONS`, a comma list); the [`Reason`] values when
     /// not set.
-    #[env("REPORTS_REASONS", default = "")]
+    #[env("REPORTS_REASONS", default = Reasons::default())]
     pub reasons: Reasons,
 
     /// Accept any reason slug (`REPORTS_ALLOW_UNKNOWN_REASONS`).
@@ -57,7 +57,7 @@ pub struct ReportsConfig {
     pub prevent_duplicates: bool,
 
     /// Which earlier reports count as duplicates (`REPORTS_DUPLICATE_SCOPE`: `open` or `any`).
-    #[env("REPORTS_DUPLICATE_SCOPE", default = "open")]
+    #[env("REPORTS_DUPLICATE_SCOPE", default = DuplicateScope::Open)]
     pub duplicate_scope: DuplicateScope,
 
     /// Allow only the moves of the status graph (`REPORTS_STRICT_TRANSITIONS`).
@@ -66,22 +66,22 @@ pub struct ReportsConfig {
 
     /// The open-report count that fires `ReportThresholdReached` (`REPORTS_THRESHOLD`; not set or
     /// `0` = disabled).
-    #[env("REPORTS_THRESHOLD", default = "")]
+    #[env("REPORTS_THRESHOLD", default = Count(None))]
     pub threshold: Count,
 
     /// The default prune window in days (`REPORTS_PRUNE_AFTER_DAYS`; not set = a prune needs
     /// its own window).
-    #[env("REPORTS_PRUNE_AFTER_DAYS", default = "")]
+    #[env("REPORTS_PRUNE_AFTER_DAYS", default = Count(None))]
     pub prune_after_days: Count,
 
     /// The approval rule a moderation request opens with (`REPORTS_MODERATION_DEFAULT_RULE`:
     /// `unanimous`, `quorum`, `any` or `weighted`).
-    #[env("REPORTS_MODERATION_DEFAULT_RULE", default = "unanimous")]
+    #[env("REPORTS_MODERATION_DEFAULT_RULE", default = ModerationRule(ApprovalRule::Unanimous))]
     pub moderation_default_rule: ModerationRule,
 
     /// The approval count of the quorum rule (`REPORTS_MODERATION_DEFAULT_QUORUM`, at least 1;
     /// not set = every moderator).
-    #[env("REPORTS_MODERATION_DEFAULT_QUORUM", default = "")]
+    #[env("REPORTS_MODERATION_DEFAULT_QUORUM", default = Count(None))]
     pub moderation_default_quorum: Count,
 }
 
@@ -153,15 +153,20 @@ impl Reasons {
     }
 }
 
+impl Default for Reasons {
+    /// Every [`Reason`] value, as the PHP twin's absent or blank setting.
+    fn default() -> Self {
+        Self(Reason::ALL.iter().map(|reason| reason.as_str().to_owned()).collect())
+    }
+}
+
 impl FromStr for Reasons {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         // Not set: the Reason values, as the PHP twin's absent or blank setting.
         if value.trim().is_empty() {
-            return Ok(Self(
-                Reason::ALL.iter().map(|reason| reason.as_str().to_owned()).collect(),
-            ));
+            return Ok(Self::default());
         }
         let mut slugs = Vec::new();
         for slug in value.split(',') {
@@ -272,23 +277,3 @@ impl fmt::Display for ModerationRule {
         formatter.write_str(self.0.as_str())
     }
 }
-
-macro_rules! defaults {
-    ($($type:ty),*) => {$(
-        impl From<&str> for $type {
-            /// A default written in code.
-            ///
-            /// # Panics
-            ///
-            /// Panics on an invalid default: a bug in the package.
-            fn from(value: &str) -> Self {
-                match value.parse() {
-                    Ok(parsed) => parsed,
-                    Err(error) => panic!("the default `{value}` is invalid: {error}"),
-                }
-            }
-        }
-    )*};
-}
-
-defaults!(Reasons, DuplicateScope, Count, ModerationRule);

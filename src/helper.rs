@@ -32,6 +32,26 @@ pub fn report(subject: ModelRef) -> PendingReport {
     }
 }
 
+/// Starts a report filed by `reporter` (the PHP `Reports::from($reporter)`): name what it is
+/// about with [`ReporterFirst::about`], then finish it as a [`PendingReport`].
+pub fn report_from(reporter: ModelRef) -> ReporterFirst {
+    ReporterFirst { reporter }
+}
+
+/// A report started from its reporter: [`about`](Self::about) names the subject.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+pub struct ReporterFirst {
+    reporter: ModelRef,
+}
+
+impl ReporterFirst {
+    /// About `subject`: the report, ready for a reason and [`PendingReport::create`].
+    pub fn about(self, subject: ModelRef) -> PendingReport {
+        report(subject).by(self.reporter)
+    }
+}
+
 /// Starts multi-moderator sign-off on `report`: finish it with [`PendingModeration::requiring`]
 /// and [`PendingModeration::open`].
 pub fn moderate(report: &Report) -> PendingModeration {

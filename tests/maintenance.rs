@@ -191,3 +191,19 @@ async fn the_recount_command_lists_open_counts(app: Application) -> laravel::Res
         .assert_error_output_contains("--threshold must be a whole number (0 or more).");
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_window_past_the_databases_range_prunes_nothing(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let reporter = common::user("r").await?;
+    let report = reporter.report(&common::r(&common::post("p").await?)).create().await?;
+    reports().await?.resolve(&report, Decision::new()).await?;
+    let api = reports().await?;
+
+    // Thousands of years back: a cutoff PostgreSQL and MySQL refuse to bind. Nothing is older.
+    assert_eq!(api.prune(Prune::older_than(3_000_000)).await?, 0);
+    assert_eq!(api.prune(Prune::older_than(3_000_000).force()).await?, 0);
+    assert_eq!(api.prune(Prune::older_than(u64::MAX)).await?, 0);
+    assert_eq!(Report::query().count().await?, 1);
+    Ok(())
+}

@@ -99,13 +99,21 @@ impl ServiceProvider for ReportsServiceProvider {
         }
     }
 
-    // The trait's method is async; checking the settings needs no await.
-    #[allow(clippy::unused_async_trait_impl)]
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         app.config()
             .section::<ReportsConfig>()
             .validate()
             .map_err(ReportsError::InvalidConfiguration)?;
+        // Moderation runs on approvals: refuse the boot rather than fail on the first moderation.
+        if app
+            .resolve::<dyn approvals_for_rust_laravel::ApprovalsApi>()
+            .await
+            .is_err()
+        {
+            return Err(laravel::Error::msg(
+                "reports-for-rust-laravel needs approvals: add `ApprovalsServiceProvider` to the application's providers",
+            ));
+        }
         Ok(())
     }
 }

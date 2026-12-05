@@ -377,6 +377,10 @@ impl ReportsApi for ReportsFake {
         self.manager.reports_about(subject, status).await
     }
 
+    async fn open_reports_about(&self, subject: &ModelRef) -> Result<Vec<Report>, ReportsError> {
+        self.manager.open_reports_about(subject).await
+    }
+
     async fn reports_by(&self, reporter: &ModelRef) -> Result<Vec<Report>, ReportsError> {
         self.manager.reports_by(reporter).await
     }

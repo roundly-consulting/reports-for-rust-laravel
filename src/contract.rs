@@ -57,6 +57,9 @@ pub trait ReportsApi: Send + Sync {
     /// The reports about `subject` (on `status` when given), oldest first.
     async fn reports_about(&self, subject: &ModelRef, status: Option<Status>) -> Result<Vec<Report>, ReportsError>;
 
+    /// The open reports (pending or in review) about `subject`, oldest first.
+    async fn open_reports_about(&self, subject: &ModelRef) -> Result<Vec<Report>, ReportsError>;
+
     /// The reports `reporter` filed, oldest first.
     async fn reports_by(&self, reporter: &ModelRef) -> Result<Vec<Report>, ReportsError>;
 

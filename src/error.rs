@@ -121,9 +121,11 @@ pub enum ReportsError {
     MissingReport(i64),
 
     /// An approvals refusal while opening or deciding moderation, such as a quorum the moderators
-    /// can never meet. Responds 422: the status derive can't forward approvals' own status.
+    /// can never meet (422) or a finished round (409). Responds with approvals' own status.
     #[error(transparent)]
-    #[status(422)]
+    // The derive's status expression sees the error as `__laravel_error`; `tests/errors.rs` pins
+    // that approvals' status comes through.
+    #[status(approvals_status(__laravel_error))]
     Approvals(Box<ApprovalsError>),
 
     /// A setting the package can't run with (the PHP `InvalidConfigurationException`).
@@ -180,6 +182,14 @@ impl ReportsError {
             Self::NotAModerator { source, .. } => Some(source),
             _ => None,
         }
+    }
+}
+
+/// The status an approvals refusal responds with: approvals' own.
+fn approvals_status(error: &ReportsError) -> laravel::http::StatusCode {
+    match error {
+        ReportsError::Approvals(approvals) => laravel::Error::from((**approvals).clone()).status(),
+        _ => laravel::http::StatusCode::UNPROCESSABLE_ENTITY,
     }
 }
 

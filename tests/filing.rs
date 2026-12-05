@@ -254,3 +254,21 @@ async fn the_pending_report_builder_exposes_its_input(app: Application) -> larav
     assert_eq!(pending.create().await?.reported(), Some(common::r(&other)));
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn files_a_report_reporter_first(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = common::user("ada").await?;
+    let post = common::post("p").await?;
+
+    let filed = reports_for_rust_laravel::report_from(common::r(&ada))
+        .about(common::r(&post))
+        .reason("spam")
+        .create()
+        .await?;
+
+    assert_eq!(filed.reporter_id, Some(ada.id));
+    assert_eq!(filed.reported_id, Some(post.id));
+    assert_eq!(filed.reason, "spam");
+    Ok(())
+}

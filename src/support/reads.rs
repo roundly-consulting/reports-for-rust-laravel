@@ -22,6 +22,14 @@ pub(crate) async fn about(subject: &ModelRef, status: Option<Status>) -> Result<
     Ok(about_query(subject, status)?.order_by(Report::id.asc()).get().await?)
 }
 
+pub(crate) async fn open_about(subject: &ModelRef) -> Result<Vec<Report>, ReportsError> {
+    Ok(about_query(subject, None)?
+        .filter(Report::open())
+        .order_by(Report::id.asc())
+        .get()
+        .await?)
+}
+
 pub(crate) async fn by(reporter: &ModelRef) -> Result<Vec<Report>, ReportsError> {
     key(reporter)?;
     Ok(Report::query()
