@@ -16,7 +16,7 @@ pub enum ReportsError {
     #[status(409)]
     Duplicate {
         /// The earlier report's key.
-        existing: i64,
+        existing: crate::ReportId,
     },
 
     /// `InvalidStatusTransitionException`: the status graph doesn't allow the move.
@@ -24,7 +24,7 @@ pub enum ReportsError {
     #[status(409)]
     InvalidStatusTransition {
         /// The report's key.
-        report: i64,
+        report: crate::ReportId,
         /// Its stored status.
         from: Status,
         /// The status asked for.
@@ -36,7 +36,7 @@ pub enum ReportsError {
     #[status(422)]
     MissingModerators {
         /// The report's key.
-        report: i64,
+        report: crate::ReportId,
     },
 
     /// `MissingPruneWindowException`: neither a window nor `REPORTS_PRUNE_AFTER_DAYS` is set.
@@ -49,7 +49,7 @@ pub enum ReportsError {
     #[status(409)]
     ModerationOfSettledReport {
         /// The report's key.
-        report: i64,
+        report: crate::ReportId,
         /// Its stored status.
         status: Status,
     },
@@ -59,7 +59,7 @@ pub enum ReportsError {
     #[status(409)]
     ModerationAlreadyOpen {
         /// The report's key.
-        report: i64,
+        report: crate::ReportId,
     },
 
     /// `ModeratorRequiredException::withoutActor()`: the report is under moderation and the call
@@ -68,7 +68,7 @@ pub enum ReportsError {
     #[status(403)]
     ModeratorRequired {
         /// The report's key.
-        report: i64,
+        report: crate::ReportId,
     },
 
     /// `ModeratorRequiredException::notAModerator()`: the actor is not a moderator of the report's
@@ -81,7 +81,7 @@ pub enum ReportsError {
     #[status(403)]
     NotAModerator {
         /// The report's key.
-        report: i64,
+        report: crate::ReportId,
         /// Who tried to decide.
         actor: ModelRef,
         /// Approvals' refusal.
@@ -119,7 +119,7 @@ pub enum ReportsError {
     /// A report that isn't stored (it was deleted since it was read).
     #[error("Report [{0}] does not exist.")]
     #[status(404)]
-    MissingReport(i64),
+    MissingReport(crate::ReportId),
 
     /// An approvals refusal while opening or deciding moderation, such as a quorum the moderators
     /// can never meet (422) or a finished round (409). Responds with approvals' own status.

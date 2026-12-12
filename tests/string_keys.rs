@@ -5,14 +5,14 @@
 
 #![cfg(any(feature = "uuid-keys", feature = "ulid-keys"))]
 
-use approvals_for_rust_laravel::ApprovalsServiceProvider;
+use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals};
 use laravel::db;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use reports_for_rust_laravel::{
     Decision, GivesReports, HasReports, HostKey, ModelRef, Reason, RefKey, Report, ReportsError,
-    ReportsServiceProvider, Status, host_key_type, report, reports, scopes,
+    ReportsServiceProvider, Status, host_key_type, moderate, report, reports, scopes,
 };
 
 laravel::db::migrations!(fn string_migrations = "tests/string_migrations");
@@ -32,6 +32,9 @@ pub struct Member {
 }
 
 impl GivesReports for Member {}
+
+// A moderator too: approvals keys its approvers (and the report, its subject) by the same type.
+impl GivesApprovals for Member {}
 
 /// A reportable subject keyed by UUID or ULID.
 #[model(table = "articles", morph = "article")]
@@ -69,21 +72,26 @@ fn new_key() -> HostKey {
 fn configure(key_type: &str) -> laravel::foundation::ApplicationBuilder {
     let connection = std::env::var("DB_CONNECTION").unwrap_or_else(|_| "sqlite".to_owned());
     let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned());
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), ApprovalsServiceProvider::new())
-        .with_providers(|providers| {
-            providers.add(
-                ReportsServiceProvider::new()
-                    .reportable::<Article>()
-                    .reporter::<Member>(),
-            );
-        })
-        .with_envs([
-            ("DB_CONNECTION".to_owned(), connection),
-            ("DATABASE_URL".to_owned(), url),
-            ("REPORTS_KEY_TYPE".to_owned(), key_type.to_owned()),
-        ])
-        .with_migrations(string_migrations())
-        .refresh_database()
+    testing_for_rust_laravel::app::configure(
+        env!("CARGO_MANIFEST_DIR"),
+        ApprovalsServiceProvider::new().approver::<Member>(),
+    )
+    .with_providers(|providers| {
+        providers.add(
+            ReportsServiceProvider::new()
+                .reportable::<Article>()
+                .reporter::<Member>(),
+        );
+    })
+    .with_envs([
+        ("DB_CONNECTION".to_owned(), connection),
+        ("DATABASE_URL".to_owned(), url),
+        ("REPORTS_KEY_TYPE".to_owned(), key_type.to_owned()),
+        ("REPORTS_PRIMARY_KEY_TYPE".to_owned(), host_key_type().to_owned()),
+        ("APPROVALS_KEY_TYPE".to_owned(), host_key_type().to_owned()),
+    ])
+    .with_migrations(string_migrations())
+    .refresh_database()
 }
 
 fn keyed() -> Application {
@@ -202,4 +210,51 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
         .map_or_default(|error| error.to_string());
     assert!(error.contains("reports.key_type"), "{error}");
     assert!(error.contains(host_key_type()), "{error}");
+
+    // The report's own key follows the build too: it is approvals' subject.
+    let primary = configure(host_key_type())
+        .with_env("REPORTS_PRIMARY_KEY_TYPE", "bigint")
+        .create()
+        .boot()
+        .await
+        .err()
+        .map_or_default(|error| error.to_string());
+    assert!(primary.contains("reports.primary_key_type"), "{primary}");
+    assert!(primary.contains(&format!("expected {}", host_key_type())), "{primary}");
+}
+
+#[laravel::test(app = keyed)]
+async fn string_keyed_moderators_sign_off_on_a_report(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (ada, alice, bob) = (member("ada").await?, member("alice").await?, member("bob").await?);
+    let post = article("hello").await?;
+    let filed = ada.report(&ModelRef::of(&post)).create().await?;
+    // The report is approvals' subject, so its own key is the build's type too.
+    assert_eq!(
+        filed.id.to_string().len(),
+        if host_key_type() == "uuid" { 36 } else { 26 }
+    );
+
+    let request = moderate(&filed)
+        .requiring([ModelRef::of(&alice), ModelRef::of(&bob)])
+        .open()
+        .await?;
+    assert_eq!(request.subject_type.as_deref(), Some("report"));
+    assert!(filed.is_under_moderation().await?);
+    let api = reports().await?;
+    let after_alice = api.resolve(&filed, Decision::new().by(ModelRef::of(&alice))).await?;
+    assert_eq!(after_alice.status, Status::Pending);
+    let after_bob = api
+        .resolve(&filed, Decision::new().by(ModelRef::of(&bob)).note("agreed"))
+        .await?;
+    assert_eq!(after_bob.status, Status::Resolved);
+    assert_eq!(after_bob.resolved_by(), Some(ModelRef::of(&bob)));
+    assert!(!after_bob.is_under_moderation().await?);
+
+    // A moderator who isn't asked can't decide.
+    let other = ada.report(&ModelRef::of(&article("again").await?)).create().await?;
+    moderate(&other).requiring([ModelRef::of(&alice)]).open().await?;
+    let outsider = api.resolve(&other, Decision::new().by(ModelRef::of(&bob))).await;
+    assert!(outsider.is_err(), "{outsider:?}");
+    Ok(())
 }

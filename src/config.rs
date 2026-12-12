@@ -35,8 +35,9 @@ pub struct ReportsConfig {
     #[env("REPORTS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
-    /// The reports table's own key type (`REPORTS_PRIMARY_KEY_TYPE`): only `bigint`, because a
-    /// moderated report is an approvals subject and approvals keys its subjects as integers.
+    /// The reports table's own key type (`REPORTS_PRIMARY_KEY_TYPE`): the type this build stores
+    /// ([`host_key_type`](crate::host_key_type)), because a moderated report is approvals' subject
+    /// and approvals keys its subjects like its approvers (the moderators).
     #[env("REPORTS_PRIMARY_KEY_TYPE", default = "bigint")]
     pub primary_key_type: String,
 
@@ -125,11 +126,22 @@ impl ReportsConfig {
                 ),
             ));
         }
+        let primary_key_type = or_bigint(&self.primary_key_type).to_ascii_lowercase();
         ensure_one_of(
             "reports.primary_key_type",
-            or_bigint(&self.primary_key_type),
-            &["bigint"],
+            &primary_key_type,
+            &["bigint", "uuid", "ulid"],
         )?;
+        if primary_key_type != keys::host_key_type() {
+            return Err(ConfigError::invalid(
+                "reports.primary_key_type",
+                &self.primary_key_type,
+                format!(
+                    "expected {}, the type this build stores: a moderated report is approvals' subject, keyed like its moderators",
+                    keys::host_key_type()
+                ),
+            ));
+        }
         if self.moderation_default_quorum.0 == Some(0) {
             return Err(ConfigError::invalid(
                 "reports.moderation.default_quorum",

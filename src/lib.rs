@@ -56,7 +56,7 @@ pub use enums::{Reason, Status};
 pub use error::ReportsError;
 pub use fake::{RecordedDecision, RecordedReport, RecordedStatusChange, ReportsFake};
 pub use helper::{PendingModeration, PendingReport, ReporterFirst, moderate, report, report_from, reports};
-pub use keys::{HostKey, host_key_type};
+pub use keys::{HostKey, ReportId, host_key_type};
 pub use manager::ReportsManager;
 pub use models::{Report, ReportFactory};
 pub use provider::ReportsServiceProvider;

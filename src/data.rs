@@ -102,7 +102,7 @@ impl Decision {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Moderation {
     /// The report's key.
-    pub report: i64,
+    pub report: crate::ReportId,
     /// The moderators whose sign-off it requires.
     pub moderators: Vec<ModelRef>,
     /// The rule; `REPORTS_MODERATION_DEFAULT_RULE` when `None`.

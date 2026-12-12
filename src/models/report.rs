@@ -2,12 +2,12 @@ use approvals_for_rust_laravel::{ApprovalRequest, ApprovalStatus, HasApprovals, 
 use laravel::db::{Condition, col};
 use laravel::model::{Faker, IntoCreate, create, factory, model, update};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::enums::{Reason, Status};
 use crate::error::ReportsError;
 use crate::helper::api;
-use crate::keys::{self, HostKey};
+use crate::keys::{self, HostKey, ReportId};
 
 /// One report about a host model (`reports`): who filed it (a reporter, a guest identifier, or
 /// nobody), what it is about, its reason and status, and who settled it. Soft-deleted when pruned,
@@ -16,8 +16,8 @@ use crate::keys::{self, HostKey};
 /// Stored in approvals under the morph name `report`: a moderated report is an approvals subject.
 #[model(morph = "report")]
 pub struct Report {
-    /// The key.
-    pub id: i64,
+    /// The key: an integer, or a UUID / ULID in the `uuid-keys` / `ulid-keys` build.
+    pub id: ReportId,
     /// The reporter's morph name; `None` for a guest or anonymous report.
     pub reporter_type: Option<String>,
     /// The reporter's key.
@@ -151,7 +151,7 @@ impl Report {
     /// This report as a host-model reference (`report`, its key): what approvals stores.
     #[must_use]
     pub fn model_ref(&self) -> ModelRef {
-        ModelRef::new(<Self as laravel::model::Model>::META.morph, RefKey::Int(self.id))
+        ModelRef::new(<Self as laravel::model::Model>::META.morph, keys::to_ref(&self.id))
     }
 
     /// Whether it was pruned.

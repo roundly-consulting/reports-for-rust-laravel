@@ -33,9 +33,12 @@ mysql = [
     "approvals-for-rust-laravel/mysql",
 ]
 ## Reporter, reported and resolver models keyed by UUID (`REPORTS_KEY_TYPE=uuid`) instead of an integer.
-uuid-keys = []
-## Reporter, reported and resolver models keyed by ULID (`REPORTS_KEY_TYPE=ulid`) instead of an integer.
-ulid-keys = []
+## A report is approvals' subject and its moderators approvals' approvers, so approvals is built with
+## `uuid-keys` too and the reports table's own key is a UUID (`REPORTS_PRIMARY_KEY_TYPE=uuid`).
+uuid-keys = ["approvals-for-rust-laravel/uuid-keys"]
+## Reporter, reported and resolver models keyed by ULID (`REPORTS_KEY_TYPE=ulid`), with approvals'
+## `ulid-keys` and ULID report keys (`REPORTS_PRIMARY_KEY_TYPE=ulid`).
+ulid-keys = ["approvals-for-rust-laravel/ulid-keys"]
 
 [package.metadata.docs.rs]
 features = ["sqlite"]

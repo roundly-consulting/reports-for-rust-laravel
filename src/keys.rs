@@ -18,6 +18,11 @@ pub type HostKey = laravel::str::Ulid;
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
 
+/// A report's own key (the `reports` table's `id`, the PHP twin's `reports.primary_key_type`): an
+/// integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature. A moderated report is
+/// approvals' subject, keyed by approvals' host key, so it follows the build's key type.
+pub type ReportId = approvals_for_rust_laravel::HostKey;
+
 /// The host key type this build stores (`bigint`, `ulid` or `uuid`): what `REPORTS_KEY_TYPE`
 /// must say.
 #[must_use]

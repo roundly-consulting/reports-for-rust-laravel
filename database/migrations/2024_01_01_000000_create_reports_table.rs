@@ -6,7 +6,13 @@ use laravel::db::AnyTransaction;
 pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("reports", |table| {
+            // `REPORTS_PRIMARY_KEY_TYPE`: the report is approvals' subject, keyed like its moderators.
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
             table.id();
+            #[cfg(feature = "uuid-keys")]
+            table.uuid("id").primary();
+            #[cfg(feature = "ulid-keys")]
+            table.ulid("id").primary();
             // Nullable: a guest or anonymous report has no reporter, a system action no resolver.
             // `REPORTS_KEY_TYPE`: the crate's `uuid-keys` / `ulid-keys` feature picks the columns.
             #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]

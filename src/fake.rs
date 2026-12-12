@@ -17,7 +17,7 @@ use crate::models::Report;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordedReport {
     /// The report's key.
-    pub report: i64,
+    pub report: crate::ReportId,
     /// What it is about.
     pub subject: ModelRef,
     /// Who filed it.
@@ -32,7 +32,7 @@ pub struct RecordedReport {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordedDecision {
     /// The report's key.
-    pub report: i64,
+    pub report: crate::ReportId,
     /// Who decided.
     pub by: Option<ModelRef>,
     /// Why.
@@ -51,7 +51,7 @@ impl RecordedDecision {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecordedStatusChange {
     /// The report's key.
-    pub report: i64,
+    pub report: crate::ReportId,
     /// The status asked for.
     pub status: Status,
 }
@@ -59,7 +59,7 @@ pub struct RecordedStatusChange {
 #[derive(Debug, Default)]
 struct Records {
     reported: Vec<RecordedReport>,
-    moderated: Vec<i64>,
+    moderated: Vec<crate::ReportId>,
     resolved: Vec<RecordedDecision>,
     rejected: Vec<RecordedDecision>,
     status_changes: Vec<RecordedStatusChange>,
