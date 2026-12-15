@@ -7,7 +7,7 @@ use crate::events::ReportRejected;
 use crate::models::Report;
 
 use super::moderation::{decided, refused};
-use super::transition_report::TransitionReport;
+use super::transition_report::{Transition, TransitionReport};
 
 /// Rejects a report (the PHP `RejectReportAction`). While a moderation request is open, the
 /// rejection is recorded through approvals: only a moderator the request names (or a delegate of
@@ -34,29 +34,37 @@ impl RejectReport {
     /// [`ReportsError::ModeratorRequired`] / [`ReportsError::NotAModerator`] while moderation is
     /// open, [`ReportsError::InvalidStatusTransition`] for a report the graph can't reject.
     pub async fn execute(&self, report: &Report, decision: Decision) -> Result<Report, ReportsError> {
-        if report.is_under_moderation().await? {
-            let actor = decision
-                .resolver
-                .clone()
-                .ok_or(ReportsError::ModeratorRequired { report: report.id })?;
-            let mut input = Reject::new(report.model_ref(), actor.clone());
-            input.reason = decision.note;
-            approvals()
-                .await?
-                .reject(input)
-                .await
-                .map_err(|error| refused(report, &actor, error))?;
-            return decided(report).await;
-        }
-        let mut report = report.clone();
-        if self
+        // Checked under the report's row lock: a moderation request opened after the caller
+        // looked still routes the decision to the moderators.
+        let mut moved = report.clone();
+        match self
             .transition
-            .execute(&mut report, Status::Rejected, Some(&decision))
+            .execute_unless_moderated(&mut moved, Status::Rejected, Some(&decision))
             .await?
-            .is_some()
         {
-            ReportRejected { report: report.clone() }.dispatch().await?;
+            Transition::UnderModeration => through_moderation(report, decision).await,
+            Transition::Ran(from) => {
+                if from.is_some() {
+                    ReportRejected { report: moved.clone() }.dispatch().await?;
+                }
+                Ok(moved)
+            }
         }
-        Ok(report)
     }
+}
+
+/// Records the decision on the open moderation request; approvals refuses anyone it doesn't name.
+async fn through_moderation(report: &Report, decision: Decision) -> Result<Report, ReportsError> {
+    let actor = decision
+        .resolver
+        .clone()
+        .ok_or(ReportsError::ModeratorRequired { report: report.id })?;
+    let mut input = Reject::new(report.model_ref(), actor.clone());
+    input.reason = decision.note;
+    approvals()
+        .await?
+        .reject(input)
+        .await
+        .map_err(|error| refused(report, &actor, error))?;
+    decided(report).await
 }

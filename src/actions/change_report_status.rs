@@ -2,7 +2,7 @@ use crate::enums::Status;
 use crate::error::ReportsError;
 use crate::models::Report;
 
-use super::transition_report::TransitionReport;
+use super::transition_report::{Transition, TransitionReport};
 
 /// Moves a report to a status and fires `ReportStatusChanged` (the PHP
 /// `ChangeReportStatusAction`). Staying on the current status is a no-op; with
@@ -29,11 +29,16 @@ impl ChangeReportStatus {
     /// [`ReportsError::ModeratorRequired`] for a move out of the open statuses while moderation
     /// is open, [`ReportsError::InvalidStatusTransition`] for a move the graph refuses.
     pub async fn execute(&self, report: &Report, status: Status) -> Result<Report, ReportsError> {
-        if status.is_terminal() && report.is_under_moderation().await? {
-            return Err(ReportsError::ModeratorRequired { report: report.id });
+        // Checked under the report's row lock, so a moderation request opened after the caller
+        // looked still refuses the move.
+        let mut moved = report.clone();
+        match self
+            .transition
+            .execute_unless_moderated(&mut moved, status, None)
+            .await?
+        {
+            Transition::UnderModeration => Err(ReportsError::ModeratorRequired { report: report.id }),
+            Transition::Ran(_) => Ok(moved),
         }
-        let mut report = report.clone();
-        self.transition.execute(&mut report, status, None).await?;
-        Ok(report)
     }
 }
