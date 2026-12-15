@@ -200,3 +200,32 @@ async fn the_nothing_assertions_fail_once_something_happened(app: Application) -
     }
     Ok(())
 }
+
+/// References spelled with text keys match the fake's records however they were spelled: the
+/// real API accepts `"1"` for row 1, so the fake's assertions do too (chat review 2026-12-15).
+#[laravel::test(app = common::create)]
+async fn the_fake_matches_text_spelled_integer_keys(app: Application) -> laravel::Result<()> {
+    use reports_for_rust_laravel::{ModelRef, NewReport};
+
+    let fake = fake(&app);
+    let ada = common::user("ada").await?;
+    let mia = common::user("mia").await?;
+    let post = common::post("p").await?;
+    let subject = ModelRef::new("PostTestModel", post.id.to_string());
+    let reporter = ModelRef::new("UserTestModel", ada.id.to_string());
+    let moderator = ModelRef::new("UserTestModel", mia.id.to_string());
+
+    let mut filing = NewReport::about(subject.clone());
+    filing.reporter = Some(reporter.clone());
+    let filed = reports().await?.create(filing).await?;
+    fake.assert_reported(&subject, Some(&reporter), None);
+    fake.assert_reported(&common::r(&post), Some(&common::r(&ada)), None);
+
+    reports()
+        .await?
+        .resolve(&filed, Decision::new().by(moderator.clone()))
+        .await?;
+    fake.assert_resolved(&filed, Some(&moderator), None);
+    fake.assert_resolved(&filed, Some(&common::r(&mia)), None);
+    Ok(())
+}
