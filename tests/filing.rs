@@ -314,3 +314,29 @@ async fn files_a_report_reporter_first(app: Application) -> laravel::Result<()> 
     assert_eq!(filed.reason, "spam");
     Ok(())
 }
+
+fn with_threshold_one() -> Application {
+    common::create_with(&[("REPORTS_THRESHOLD", "1")])
+}
+
+/// A subject named by a text key reaches threshold listeners with its stored key, as
+/// `report.reported()` and `open_counts()` give it: the same reference, spelled the same on the wire.
+#[laravel::test(app = with_threshold_one)]
+async fn the_threshold_event_names_the_subject_as_stored(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let post = common::post("hello").await?;
+    let events = event::fake().only::<reports_for_rust_laravel::events::ReportThresholdReached>();
+
+    reports()
+        .await?
+        .create(NewReport::about(ModelRef::new("PostTestModel", post.id.to_string())))
+        .await?;
+
+    let dispatched = events.dispatched::<reports_for_rust_laravel::events::ReportThresholdReached>();
+    assert_eq!(dispatched.len(), 1);
+    assert_eq!(
+        serde_json::to_value(&dispatched[0].subject)?,
+        serde_json::to_value(ModelRef::of(&post))?
+    );
+    Ok(())
+}

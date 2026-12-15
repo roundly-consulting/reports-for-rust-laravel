@@ -40,6 +40,8 @@ All notable changes to `reports-for-rust-laravel` are documented in this file. T
 - `pending_reports()` filters open reports in the query.
 - Resolve, reject and status moves check for open moderation under the report's row lock, so a
   moderation request opened meanwhile still gets its moderators' sign-off.
+- `ReportThresholdReached.subject` carries the subject's stored key (`1`, not the `"1"` a caller
+  passed), as `report.reported()` does.
 - The README's settle example imports `GivesReports`, which `ada.report(..)` needs.
 
 ### Removed

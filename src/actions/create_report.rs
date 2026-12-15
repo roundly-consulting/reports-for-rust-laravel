@@ -1,10 +1,12 @@
 use laravel::model::create;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::config::ReportsConfig;
 use crate::data::NewReport;
 use crate::enums::Status;
 use crate::error::ReportsError;
 use crate::events::ReportThresholdReached;
+use crate::keys;
 use crate::models::Report;
 use crate::support::hosts::{HostModels, key};
 use crate::support::{duplicates, reasons};
@@ -38,6 +40,8 @@ impl CreateReport {
         let config = ReportsConfig::current()?;
         let hosts = package_toolkit_for_rust_laravel::app::resolve::<HostModels>().await?;
         let subject_id = key(&input.subject)?;
+        // The subject as stored, so listeners get the key `report.reported()` gives.
+        let subject = ModelRef::new(input.subject.kind.clone(), keys::to_ref(&subject_id));
         let reporter_id = input.reporter.as_ref().map(key).transpose()?;
         if hosts.exists(&input.subject, false).await? == Some(false) {
             return Err(ReportsError::UnsavedSubject);
@@ -98,7 +102,7 @@ impl CreateReport {
             && count == threshold
         {
             ReportThresholdReached {
-                subject: input.subject.clone(),
+                subject,
                 count,
                 threshold,
             }
