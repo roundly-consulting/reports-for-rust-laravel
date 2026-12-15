@@ -7,9 +7,53 @@ mod common;
 
 use laravel::testing::prelude::*;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
-use reports_for_rust_laravel::{Decision, GivesReports, Reason, Status, reports};
+use reports_for_rust_laravel::{Status, reports};
 
 use common::{Post, User};
+
+/// The second README block, with the README's own `use` line: a missing import fails the build.
+mod example {
+    use super::common::{Post, User};
+
+    // README:use
+    use reports_for_rust_laravel::{Decision, GivesReports, ModelRef, Reason, reports};
+
+    pub async fn run(
+        ada: &User,
+        post: &Post,
+        moderator: &User,
+    ) -> Result<reports_for_rust_laravel::Report, reports_for_rust_laravel::ReportsError> {
+        // README:start
+        // A user reports a post.
+        let report = ada
+            .report(&ModelRef::of(post))
+            .reason(Reason::Spam)
+            .because("Selling fake watches.")
+            .create()
+            .await?;
+
+        // A moderator settles it.
+        let report = reports()
+            .await?
+            .resolve(&report, Decision::new().by(ModelRef::of(moderator)).note("Removed."))
+            .await?;
+        // README:end
+        Ok(report)
+    }
+}
+
+#[test]
+fn the_readme_imports_what_the_example_uses() {
+    let readme = include_str!("../README.md");
+    let source = include_str!("readme.rs");
+    let line = source
+        .lines()
+        .skip_while(|line| !line.ends_with("// README:use"))
+        .nth(1)
+        .map(str::trim)
+        .expect("the example's use line");
+    assert!(readme.contains(line), "the README's use line differs from `{line}`");
+}
 
 #[laravel::test(app = common::create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
@@ -19,21 +63,7 @@ async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let post = common::post("hello").await?;
     let _: (&User, &Post) = (&ada, &post);
 
-    // README:start
-    // A user reports a post.
-    let report = ada
-        .report(&ModelRef::of(&post))
-        .reason(Reason::Spam)
-        .because("Selling fake watches.")
-        .create()
-        .await?;
-
-    // A moderator settles it.
-    let report = reports()
-        .await?
-        .resolve(&report, Decision::new().by(ModelRef::of(&moderator)).note("Removed."))
-        .await?;
-    // README:end
+    let report = example::run(&ada, &post, &moderator).await?;
 
     assert_eq!(report.status, Status::Resolved);
     assert_eq!(report.resolution_note.as_deref(), Some("Removed."));

@@ -38,6 +38,7 @@ All notable changes to `reports-for-rust-laravel` are documented in this file. T
 - A prune window reaching before 1000-01-01 prunes nothing instead of failing on PostgreSQL/MySQL.
 - `ReportsError::Approvals` responds with approvals' own status (403, 409 or 422), not always 422.
 - `pending_reports()` filters open reports in the query.
+- The README's settle example imports `GivesReports`, which `ada.report(..)` needs.
 
 ### Removed
 

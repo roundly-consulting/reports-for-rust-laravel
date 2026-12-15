@@ -65,7 +65,7 @@ impl HasReports for Post {}
 File a report and settle it:
 
 ```rust
-use reports_for_rust_laravel::{Decision, ModelRef, Reason, reports};
+use reports_for_rust_laravel::{Decision, GivesReports, ModelRef, Reason, reports};
 
 // A user reports a post.
 let report = ada
