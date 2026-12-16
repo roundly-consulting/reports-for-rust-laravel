@@ -66,7 +66,7 @@ fn new_key() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        laravel::str::ulid()
+        HostKey::generate()
     }
 }
 
@@ -173,12 +173,13 @@ async fn keys_this_build_does_not_store_are_refused(app: Application) -> laravel
     let _ = &app;
     let post = article("hello").await?;
 
-    // An integer key, or a non-canonical spelling of a string key, never names a row.
+    // An integer key, or a non-canonical spelling of a string key, never names a row: a UUID in
+    // upper case, a ULID in mixed case.
     let id = post.id.to_string();
     let other_case = if host_key_type() == "uuid" {
         id.to_uppercase()
     } else {
-        id.to_lowercase()
+        format!("{}{}", &id[..13], id[13..].to_uppercase())
     };
     for subject in [ModelRef::new("article", 5_i64), ModelRef::new("article", other_case)] {
         let error = report(subject.clone()).create().await.unwrap_err();
@@ -198,6 +199,37 @@ async fn keys_this_build_does_not_store_are_refused(app: Application) -> laravel
     // The factory takes the same keys.
     let made = Report::factory().against(&ModelRef::of(&post)).create().await?;
     assert_eq!(made.reported(), Some(ModelRef::of(&post)));
+    Ok(())
+}
+
+// Q28: a ULID key is bound and stored lower case, as PHP's `HasUlids` writes it, so rows the PHP
+// twin wrote match on PostgreSQL and SQLite; an upper-case spelling names the same row.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_keys_are_stored_lower_case_and_read_in_either_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = member("ada").await?;
+    let post = article("hello").await?;
+    let lower = post.id.to_string();
+    assert_eq!(lower, lower.to_lowercase());
+    let upper = ModelRef::new("article", lower.to_uppercase());
+
+    let filed = report(upper.clone()).by(ModelRef::of(&ada)).create().await?;
+
+    let stored: Vec<String> = db::table("reports")
+        .select(["reported_id"])
+        .pluck("reported_id")
+        .await?;
+    assert_eq!(stored, vec![lower.clone()]);
+    let reporters: Vec<String> = db::table("reports")
+        .select(["reporter_id"])
+        .pluck("reporter_id")
+        .await?;
+    assert_eq!(reporters, vec![ada.id.to_string().to_lowercase()]);
+    assert_eq!(filed.reported(), Some(ModelRef::of(&post)));
+    for subject in [upper, ModelRef::of(&post)] {
+        assert_eq!(Report::query().filter(Report::about(&subject)).count().await?, 1);
+    }
     Ok(())
 }
 

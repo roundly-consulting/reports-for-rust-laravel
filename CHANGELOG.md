@@ -31,6 +31,10 @@ All notable changes to `reports-for-rust-laravel` are documented in this file. T
 - A host key given as text is read only in its canonical spelling: `"5"` names row 5, `"05"`, `"+5"`
   and `" 5"` are `UnsupportedKey`.
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys`, `HostKey` is the toolkit's `LowerUlid`: reporter, reported and resolver keys
+  are bound and stored lower case, as PHP's `HasUlids` writes them, so rows the PHP twin wrote match
+  on PostgreSQL and SQLite. A ULID now reads in lower or upper case (mixed case is still
+  `UnsupportedKey`); both name the same row.
 
 ### Fixed
 
