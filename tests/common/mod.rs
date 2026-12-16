@@ -4,7 +4,7 @@
 
 #![allow(dead_code)]
 
-use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals};
+use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals, SoftDeletable};
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
@@ -28,7 +28,9 @@ pub struct User {
 
 impl GivesReports for User {}
 
-impl GivesApprovals for User {
+impl GivesApprovals for User {}
+
+impl SoftDeletable for User {
     const DELETED_AT: Option<&'static str> = Some("deleted_at");
 }
 

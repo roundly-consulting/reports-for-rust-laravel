@@ -1,9 +1,9 @@
 //! One row per report: who filed it (or a guest identifier), what it is about, who settled it,
 //! its status and reason. Soft-deleted through `deleted_at` when pruned.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("reports", |table| {
             // `REPORTS_PRIMARY_KEY_TYPE`: the report is approvals' subject, keyed like its moderators.

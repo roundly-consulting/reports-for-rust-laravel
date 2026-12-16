@@ -27,7 +27,7 @@ settled reports are pruned. The twin of `reports-for-laravel`, sharing its table
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2. Moderation runs on `approvals-for-rust-laravel`, whose
+Requires Rust 1.99 and Laravel Rust 0.3. Moderation runs on `approvals-for-rust-laravel`, whose
 provider you register first. `ModelRef` comes re-exported from this crate:
 
 ```bash

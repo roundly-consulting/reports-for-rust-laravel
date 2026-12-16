@@ -5,7 +5,7 @@
 
 #![cfg(any(feature = "uuid-keys", feature = "ulid-keys"))]
 
-use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals};
+use approvals_for_rust_laravel::{ApprovalsServiceProvider, GivesApprovals, SoftDeletable};
 use laravel::db;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
@@ -35,6 +35,7 @@ impl GivesReports for Member {}
 
 // A moderator too: approvals keys its approvers (and the report, its subject) by the same type.
 impl GivesApprovals for Member {}
+impl SoftDeletable for Member {}
 
 /// A reportable subject keyed by UUID or ULID.
 #[model(table = "articles", morph = "article")]
