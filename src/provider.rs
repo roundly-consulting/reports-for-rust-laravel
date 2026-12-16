@@ -54,8 +54,9 @@ impl ReportsServiceProvider {
         Self::default()
     }
 
-    /// Registers the reportable model `M`: filings about one of its rows serialise on that row's
-    /// lock (`SELECT … FOR UPDATE`), and a reference to a missing row is refused.
+    /// Registers the reportable model `M`: filings about one of its rows lock that row too
+    /// (`SELECT … FOR UPDATE`), and a reference to a missing row is refused. Filings about any
+    /// subject serialise on the toolkit's lock on the reference either way.
     #[must_use]
     pub fn reportable<M: HasReports>(mut self) -> Self {
         self.models.push(Arc::new(HostModels::register::<M>));

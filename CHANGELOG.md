@@ -35,6 +35,9 @@ All notable changes to `reports-for-rust-laravel` are documented in this file. T
   are bound and stored lower case, as PHP's `HasUlids` writes them, so rows the PHP twin wrote match
   on PostgreSQL and SQLite. A ULID now reads in lower or upper case (mixed case is still
   `UnsupportedKey`); both name the same row.
+- Filing holds the toolkit's lock on the subject reference (`lock::transaction`): concurrent filings
+  about a subject whose type isn't registered with the provider take turns too, so they can't both
+  pass the duplicate check or the threshold count. A registered subject is still locked by row.
 
 ### Fixed
 

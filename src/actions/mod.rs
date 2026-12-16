@@ -11,8 +11,10 @@ pub(crate) mod transition_report;
 
 use std::sync::{Mutex, PoisonError};
 
-use laravel::db::{self, AfterCommitError};
+use laravel::db::{self, AfterCommitError, Transaction};
 use laravel::time::Timestamp;
+use package_toolkit_for_rust_laravel::lock;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 pub use change_report_status::ChangeReportStatus;
 pub use create_report::CreateReport;
@@ -30,14 +32,34 @@ use crate::error::{ReportsError, framework};
 /// committed value returned, so a caller never retries a write that already happened and the
 /// package's own after-write events still fire.
 pub(crate) async fn transaction<T>(work: impl AsyncFnOnce() -> Result<T, ReportsError>) -> Result<T, ReportsError> {
+    run(None, work).await
+}
+
+/// [`transaction`] holding the toolkit's lock on `reference` (`lock::transaction`, owner Q36): a
+/// second caller about the same reference waits until this one commits or rolls back, whether or
+/// not the reference's model type is registered (and so lockable by row).
+pub(crate) async fn locked_transaction<T>(
+    reference: &ModelRef,
+    work: impl AsyncFnOnce() -> Result<T, ReportsError>,
+) -> Result<T, ReportsError> {
+    run(Some(reference), work).await
+}
+
+async fn run<T>(
+    reference: Option<&ModelRef>,
+    work: impl AsyncFnOnce() -> Result<T, ReportsError>,
+) -> Result<T, ReportsError> {
     let slot: Mutex<Option<T>> = Mutex::new(None);
     let kept = &slot;
-    let outcome = db::transaction(async move |_tx| {
+    let body = async move |_tx: &mut Transaction<'_>| {
         let value = work().await.map_err(framework)?;
         *kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(value);
         Ok(())
-    })
-    .await;
+    };
+    let outcome = match reference {
+        Some(reference) => Box::pin(lock::transaction(reference, body)).await,
+        None => Box::pin(db::transaction(body)).await,
+    };
     let committed = || slot.lock().unwrap_or_else(PoisonError::into_inner).take();
     match outcome {
         Ok(()) => {

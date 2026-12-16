@@ -11,11 +11,11 @@ use crate::models::Report;
 use crate::support::hosts::{HostModels, key};
 use crate::support::{duplicates, reasons};
 
-use super::transaction;
+use super::locked_transaction;
 
 /// Files a report (the PHP `CreateReportAction`). A registered subject or reporter that doesn't
-/// exist is refused and the reason is checked; then, inside one transaction holding the reported
-/// subject's row lock (registered subjects only), duplicates are refused
+/// exist is refused and the reason is checked; then, inside one transaction holding the toolkit's
+/// lock on the reported subject (and its row lock when its type is registered), duplicates are refused
 /// (`REPORTS_PREVENT_DUPLICATES` / `REPORTS_DUPLICATE_SCOPE`), the report is inserted and, with
 /// `REPORTS_THRESHOLD` set, the subject's open reports are counted. `ReportThresholdReached`
 /// fires after the commit.
@@ -63,9 +63,11 @@ impl CreateReport {
         }
         let threshold = config.threshold();
 
-        let (report, open_count) = transaction(async || {
-            // Filings about one subject serialise on its row: the next one's duplicate lookup and
-            // threshold count see this one's committed row. (SQLite serialises writers anyway.)
+        // Filings about one subject serialise on the toolkit's lock on the stored reference (any
+        // model type, registered or not): the next one's duplicate lookup and threshold count see
+        // this one's committed row. (SQLite serialises writers anyway.)
+        let (report, open_count) = locked_transaction(&subject, async || {
+            // A registered subject's row is locked too, as PHP's `lockForUpdate`, and must exist.
             if hosts.exists(&input.subject, true).await? == Some(false) {
                 return Err(ReportsError::UnsavedSubject);
             }
