@@ -27,7 +27,7 @@ settled reports are pruned. The twin of `reports-for-laravel`, sharing its table
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3. Moderation runs on `approvals-for-rust-laravel`, whose
+Requires Rust 1.99 and Laravel Rust 0.4. Moderation runs on `approvals-for-rust-laravel`, whose
 provider you register first. `ModelRef` comes re-exported from this crate:
 
 ```bash
@@ -42,7 +42,7 @@ docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`,
 `REPORTS_PRIMARY_KEY_TYPE` and `APPROVALS_KEY_TYPE` all name it:
 
 ```toml
-reports-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+reports-for-rust-laravel = { version = "0.2", features = ["uuid-keys"] } # or "ulid-keys"
 ```
 
 ## Usage

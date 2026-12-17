@@ -11,10 +11,10 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// integer, or a ULID / UUID with the `ulid-keys` / `uuid-keys` feature (`REPORTS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// The key of a reporter, reported subject or resolver (the `ulid-keys` feature): the toolkit's
-/// `LowerUlid`, bound and stored lower case as PHP's `HasUlids` writes it.
+/// The key of a reporter, reported subject or resolver (the `ulid-keys` feature): the framework's
+/// `Ulid`, bound and stored lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 /// The key of a reporter, reported subject or resolver (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -72,8 +72,7 @@ pub(crate) fn parse(key: &RefKey) -> Option<HostKey> {
         let RefKey::String(text) = key else {
             return None;
         };
-        let parsed: HostKey = text.parse().ok()?;
-        (parsed.to_string() == *text || parsed.to_string().to_ascii_uppercase() == *text).then_some(parsed)
+        package_toolkit_for_rust_laravel::ulid::parse_one_case(text)
     }
 }
 
